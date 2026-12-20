@@ -1,5 +1,5 @@
 package com.sheetla.merabook
-
+val pdfName = "167206-Chart-Pattern-Hand-EBook-PDF-in-Hindi_copy.pdf"
 import android.app.Activity
 import android.graphics.Bitmap
 import android.graphics.Color
