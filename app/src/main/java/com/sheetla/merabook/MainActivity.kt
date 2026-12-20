@@ -1,54 +1,62 @@
 package com.sheetla.merabook
 
 import android.app.Activity
+import android.graphics.Bitmap
+import android.graphics.Color
+import android.graphics.pdf.PdfRenderer
 import android.os.Bundle
+import android.os.ParcelFileDescriptor
 import android.speech.tts.TextToSpeech
 import android.widget.Button
+import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
+import java.io.File
 import java.util.Locale
 
 class MainActivity : Activity(), TextToSpeech.OnInitListener {
-    private lateinit var tts: TextToSpeech
+    private lateinit var renderer: PdfRenderer
+    private lateinit var image: ImageView
     private lateinit var pageText: TextView
-    private lateinit var bodyText: TextView
+    private lateinit var tts: TextToSpeech
     private var page = 0
-
-    private val pages = listOf(
-        "नमस्ते, मैं शीतला प्रसाद साहू।\n\nThe Candlestick Patterns & Chart Patterns\n\nये मेरी नई ऐप है। अगला बटन दबाकर आगे पढ़िए।",
-        "पेज 2\n\nCandlestick क्या है?\n\nएक candle में चार चीजें होती हैं: Open, High, Low और Close। हरी candle मतलब भाव ऊपर गया, लाल candle मतलब भाव नीचे आया।",
-        "पेज 3\n\nDoji Pattern\n\nजब Open और Close लगभग बराबर हों, तो Doji बनता है। इसका मतलब है बाजार में confusion है, आगे बदलाव आ सकता है।",
-        "पेज 4\n\nHammer Pattern\n\nनीचे लंबी पूंछ वाली candle को Hammer कहते हैं। गिरावट के बाद ये आए तो भाव ऊपर जाने का संकेत मिल सकता है।",
-        "पेज 5\n\nधन्यवाद\n\nआगे के पेज हम बाद में इसी ऐप में जोड़ेंगे।"
-    )
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         tts = TextToSpeech(this, this)
 
+        val pdfName = "167206-Chart-Pattern-Hand-EBook-PDF-in-Hindi_copy.pdf"
+        val pdfFile = File(cacheDir, "book.pdf")
+        assets.open(pdfName).use { input ->
+            pdfFile.outputStream().use { input.copyTo(it) }
+        }
+        renderer = PdfRenderer(
+            ParcelFileDescriptor.open(pdfFile, ParcelFileDescriptor.MODE_READ_ONLY)
+        )
+
         val title = TextView(this).apply {
-            text = "शीतला प्रसाद साहू"
-            textSize = 24f
-            setPadding(32, 32, 32, 8)
+            text = "शीतला प्रसाद साहू\nThe Candlestick Patterns & Chart Patterns"
+            textSize = 20f
+            setPadding(24, 24, 24, 8)
         }
         pageText = TextView(this).apply {
             textSize = 16f
-            setPadding(32, 0, 32, 8)
+            setPadding(24, 0, 24, 8)
         }
-        bodyText = TextView(this).apply {
-            textSize = 20f
-            setPadding(32, 16, 32, 16)
+        image = ImageView(this).apply {
+            adjustViewBounds = true
+            scaleType = ImageView.ScaleType.FIT_CENTER
         }
 
         val prev = Button(this).apply {
             text = "पिछला"
-            setOnClickListener { if (page > 0) { page--; showPage() } }
+            setOnClickListener { if (page > 0) showPage(--page) }
         }
         val speak = Button(this).apply {
             text = "🔊 सुनिए"
             setOnClickListener {
-                tts.speak(pages[page], TextToSpeech.QUEUE_FLUSH, null, "page")
+                tts.speak("पेज ${page + 1}", TextToSpeech.QUEUE_FLUSH, null, "page")
             }
         }
         val stop = Button(this).apply {
@@ -57,7 +65,9 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         }
         val next = Button(this).apply {
             text = "अगला"
-            setOnClickListener { if (page < pages.size - 1) { page++; showPage() } }
+            setOnClickListener {
+                if (page < renderer.pageCount - 1) showPage(++page)
+            }
         }
 
         val buttons = LinearLayout(this).apply {
@@ -66,15 +76,22 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         }
         val layout = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            addView(title); addView(pageText); addView(bodyText); addView(buttons)
+            addView(title); addView(pageText); addView(buttons); addView(image)
         }
         setContentView(ScrollView(this).apply { addView(layout) })
-        showPage()
+        showPage(0)
     }
 
-    private fun showPage() {
-        pageText.text = "पेज ${page + 1} / ${pages.size}"
-        bodyText.text = pages[page]
+    private fun showPage(index: Int) {
+        renderer.openPage(index).use { p ->
+            val bitmap = Bitmap.createBitmap(
+                p.width * 2, p.height * 2, Bitmap.Config.ARGB_8888
+            )
+            bitmap.eraseColor(Color.WHITE)
+            p.render(bitmap, null, null, PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY)
+            image.setImageBitmap(bitmap)
+        }
+        pageText.text = "पेज ${index + 1} / ${renderer.pageCount}"
     }
 
     override fun onInit(status: Int) {
@@ -84,7 +101,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
     }
 
     override fun onDestroy() {
-        tts.stop(); tts.shutdown()
+        tts.stop(); tts.shutdown(); renderer.close()
         super.onDestroy()
     }
 }
