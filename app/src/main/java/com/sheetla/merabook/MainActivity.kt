@@ -1,5 +1,5 @@
 package com.sheetla.merabook
-val pdfName = "167206-Chart-Pattern-Hand-EBook-PDF-in-Hindi_copy.pdf"
+
 import android.app.Activity
 import android.graphics.Bitmap
 import android.graphics.Color
@@ -26,9 +26,8 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         super.onCreate(savedInstanceState)
         tts = TextToSpeech(this, this)
 
-        val pdfName = "167206-Chart-Pattern-Hand-EBook-PDF-in-Hindi_copy.pdf"
         val pdfFile = File(cacheDir, "book.pdf")
-        assets.open(pdfName).use { input ->
+        assets.open("Book.PDF").use { input ->
             pdfFile.outputStream().use { input.copyTo(it) }
         }
         renderer = PdfRenderer(
